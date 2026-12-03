@@ -1,0 +1,98 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>NEON RUSH – Ultimate Survival</title><style>
+:root{color-scheme:dark;--bg:#07050f;--pn:#14102a;--tx:#eaf6ff;--c1:#00e5ff;--c2:#ff2d95;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--tx);font-family:"Trebuchet MS",system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#scr{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(7,5,15,.78);overflow:auto;padding:12px}
+.p{background:var(--pn);border:1px solid var(--c1);box-shadow:0 0 28px rgba(0,229,255,.35);border-radius:16px;padding:18px;max-width:520px;width:100%;text-align:center;animation:in .3s}
+@keyframes in{from{opacity:0;transform:scale(.94)}}
+h1{margin:0 0 6px;font-size:34px;letter-spacing:3px;color:var(--c1);text-shadow:0 0 16px var(--c1)}h1 b{color:var(--c2);text-shadow:0 0 16px var(--c2)}h2{margin:4px 0 10px;color:var(--c1)}
+.b{display:block;width:100%;margin:7px 0;padding:12px;border-radius:10px;border:1px solid var(--c1);background:#0b1a2e;color:var(--tx);font:700 16px inherit;cursor:pointer}.b:hover{background:var(--c1);color:#001}.b.hot{background:var(--c2);border-color:var(--c2)}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.i{border:1px solid #345;border-radius:10px;padding:8px;font-size:13px}.i.on{border-color:var(--c2)}small{opacity:.75}
+#pb{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:8px;display:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--c1);background:#0b1a2e;color:var(--tx);font-size:18px}
+</style></head><body><canvas id="cv"></canvas><button id="pb">❚❚</button><div id="scr"><div class="p" id="pan"></div></div><script>
+const $=s=>document.querySelector(s),cv=$('#cv'),x=cv.getContext('2d'),scr=$('#scr'),pan=$('#pan');
+const D={coins:0,xp:0,best:0,bd:0,ch:[0],en:[0],sel:0,env:0,hist:[],mv:.5,sv:.7,mute:0,tot:0,m:{d:'',done:[0,0,0]}};let S=D;
+try{S=Object.assign({},D,JSON.parse(localStorage.getItem('nr')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('nr',JSON.stringify(S))}catch(e){}};
+const CH=[['Volt','#00e5ff',0,'Balanced',{}],['Blaze','#ff6a1f',150,'Wider magnet',{mag:1}],['Frost','#9be7ff',300,'Slower speed ramp',{ramp:.75}],['Echo','#c26bff',500,'+1 health',{hp:1}],['Nova','#ffe14d',800,'+25% coins',{coin:1.25}],['Viper','#3dff7a',1200,'Magnet + slower ramp',{mag:1,ramp:.85}],['Aurora','#ff7bd5',1800,'+1 health, +10% coins',{hp:1,coin:1.1}],['Zenith','#ffffff',3000,'All-rounder bonuses',{hp:1,mag:1,coin:1.2,ramp:.8}]];
+const EN=[['Neon Cyber City',0,'#14002e','#ff00aa','#00e5ff','#ff2d95'],['Futuristic Desert',100,'#2a0f00','#ff9a00','#ffcc33','#ff5e00'],['Frozen Planet',250,'#001a33','#66e0ff','#aaeeff','#88ccff'],['Jungle Ruins',400,'#001a0a','#2eff7a','#33ff66','#c6ff00'],['Space Station',600,'#05001a','#7a5cff','#aa88ff','#ffffff'],['Lava World',900,'#200000','#ff2200','#ff8800','#ffee00']];
+const PW={sh:['#4da6ff','S','Shield'],mg:['#ff4dd2','M','Magnet'],dc:['#ffe14d','2','Double coins'],sm:['#9dff4d','◔','Slow-mo'],bl:['#ff5a5a','!','Energy blast']};
+const MS=[['Collect 50 coins in one run',g=>g.coins>=50],['Run 1,000 m in one run',g=>g.dist>=1000],['Use 3 power-ups in one run',g=>g.pw>=3]];
+const lvl=()=>Math.floor(S.xp/200)+1;
+let AC,mg,mus,st='menu',G=null,W,H,Hz,Bs,LW,keys={},tx=0,ty=0,fps=60,dpr=1;
+function au(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();mus=AC.createGain();mus.connect(AC.destination);setInterval(note,230)}catch(e){}}if(AC&&AC.state=='suspended')AC.resume()}
+function beep(f,d,t,v,sl){if(!AC||S.mute)return;const o=AC.createOscillator(),g=AC.createGain();o.type=t||'square';o.frequency.value=f;if(sl)o.frequency.exponentialRampToValueAtTime(sl,AC.currentTime+d);g.gain.value=(v||.3)*S.sv*.5;g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}
+const SF={jump:()=>beep(300,.2,'square',.3,700),slide:()=>beep(200,.18,'sawtooth',.25,90),coin:()=>{beep(880,.08,'triangle');setTimeout(()=>beep(1320,.1,'triangle'),60)},pw:()=>{beep(440,.3,'sine',.4,1400)},hit:()=>beep(120,.35,'sawtooth',.5,40),shield:()=>beep(600,.25,'sine',.4,200),over:()=>beep(300,.8,'sawtooth',.4,60),win:()=>beep(660,.4,'triangle',.4,1320)};
+const sfx=n=>SF[n]&&SF[n]();let ni=0;const NT=[220,277,330,277,247,311,370,311];
+function note(){if(!AC||S.mute||st=='menu'&&0)return;const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=NT[ni++%8]*(st=='play'?1:.5);g.gain.value=.12*S.mv;g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.22);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+.22)}
+const mk=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const today=()=>new Date().toISOString().slice(0,10);
+function rs(){dpr=Math.min(devicePixelRatio||1,fps<40?1:2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);Hz=H*.38;Bs=H*.82;LW=Math.min(W*.26,H*.22)}
+addEventListener('resize',rs);rs();
+const sc=z=>1/(1+z*.09),Y=s=>Hz+(Bs-Hz)*s,X=(l,s)=>W/2+l*LW*s;
+function show(h){scr.style.display=h?'flex':'none';if(h)pan.innerHTML=h;$('#pb').style.display=st=='play'?'block':'none'}
+function menu(){st='menu';show(`<h1>NEON <b>RUSH</b></h1><small>Ultimate Survival</small><p>Level ${lvl()} · 🪙 ${S.coins} · Best ${S.best}</p>
+<button class="b hot" onclick="go('classic')">▶ PLAY NOW</button><button class="b" onclick="go('daily')">📅 Daily Challenge (2× coin rewards)</button>
+<div class="g"><button class="b" onclick="chars()">Characters</button><button class="b" onclick="envs()">Environments</button><button class="b" onclick="miss()">Missions</button><button class="b" onclick="board()">Leaderboard</button></div><button class="b" onclick="sett()">Settings</button>
+<small>Arrows/WASD move · Space jump · ↓ slide · P pause · R restart. Mobile: swipe.</small>`)}
+const back='<button class="b" onclick="menu()">← Back</button>';
+function chars(){show(`<h2>Characters</h2><div class="g">${CH.map((c,i)=>`<div class="i ${S.sel==i?'on':''}"><canvas id="c${i}" width="80" height="90" style="position:static;width:80px;height:90px"></canvas><br><b>${c[0]}</b><br><small>${c[3]}</small><br>${S.ch.includes(i)?`<button class="b" onclick="S.sel=${i};save();chars()">${S.sel==i?'Selected':'Select'}</button>`:`<button class="b" onclick="buy('ch',${i},${c[2]})">🪙 ${c[2]}</button>`}</div>`).join('')}</div>${back}`);CH.forEach((c,i)=>{const k=$('#c'+i).getContext('2d');k.translate(40,86);drawCh(k,0,0,70,c[1],i,0,1,0)})}
+function envs(){show(`<h2>Environments</h2>${EN.map((e,i)=>`<div class="i ${S.env==i?'on':''}" style="margin:6px 0;background:linear-gradient(90deg,${e[2]},${e[3]}55)"><b>${e[0]}</b> ${S.en.includes(i)?`<button class="b" onclick="S.env=${i};save();envs()">${S.env==i?'Selected':'Select'}</button>`:`<button class="b" onclick="buy('en',${i},${e[1]})">🪙 ${e[1]}</button>`}</div>`).join('')}${back}`)}
+function buy(k,i,c){if(S.coins>=c){S.coins-=c;S[k].push(i);if(k=='ch')S.sel=i;else S.env=i;save();sfx('win')}else alert('Not enough coins yet – keep running!');k=='ch'?chars():envs()}
+function miss(){if(S.m.d!=today())S.m={d:today(),done:[0,0,0]};const ach=[['Run 1,000 m',S.bd>=1000],['Reach level 5',lvl()>=5],['Own 3 characters',S.ch.length>=3],['Lifetime 500 coins',S.tot>=500]];
+show(`<h2>Daily Missions</h2>${MS.map((m,i)=>`<div class="i" style="margin:6px 0">${S.m.done[i]?'✔':'○'} ${m[0]} <small>(+100 🪙)</small></div>`).join('')}<h2>Achievements</h2>${ach.map(a=>`<div class="i" style="margin:6px 0">${a[1]?'🏅':'🔒'} ${a[0]}</div>`).join('')}<small>Missions reset daily.</small>${back}`)}
+function board(){const h=[...S.hist].sort((a,b)=>b.s-a.s).slice(0,10);show(`<h2>Local Leaderboard</h2><small>Saved on this device only. Global and weekly boards need a server, which this build doesn’t have.</small>${h.map((r,i)=>`<div class="i" style="margin:5px 0">#${i+1} · ${r.s} pts · ${r.d} m · ${r.t}</div>`).join('')||'<p>No runs yet.</p>'}${back}`)}
+function sett(){show(`<h2>Settings</h2>Music <input type="range" min="0" max="1" step=".05" value="${S.mv}" oninput="S.mv=+this.value;save()"><br>Effects <input type="range" min="0" max="1" step=".05" value="${S.sv}" oninput="S.sv=+this.value;save()"><br><label><input type="checkbox" ${S.mute?'checked':''} onchange="S.mute=+this.checked;save()"> Mute all</label><button class="b" onclick="if(confirm('Reset all progress?')){localStorage.removeItem('nr');location.reload()}">Reset progress</button>${back}`)}
+function go(mode){au();const f=CH[S.sel][4];G={mode,t:0,dist:0,sc:0,coins:0,combo:0,hp:3+(f.hp||0),f,pw:0,x:0,lane:0,jy:0,vy:0,sl:0,inv:0,o:[],p:[],sp:12,sh:0,mg:0,dc:0,sm:0,v:16,shake:0,off:0,rn:mode=='daily'?mk([...today()].reduce((a,c)=>a*31+c.charCodeAt(0),7)):Math.random};st='play';show('')}
+function pause(){if(st=='play'){st='pause';show(`<h2>Paused</h2><button class="b hot" onclick="st='play';show('')">Resume</button><button class="b" onclick="go(G.mode)">Restart</button><button class="b" onclick="menu()">Main menu</button>`)}else if(st=='pause'){st='play';show('')}}
+$('#pb').onclick=pause;
+function act(a){if(st!='play')return;au();if(a=='l'&&G.lane>-1)G.lane--;if(a=='r'&&G.lane<1)G.lane++;if(a=='u'&&G.jy==0){G.vy=4.2;G.sl=0;sfx('jump')}if(a=='d'){G.sl=.7;if(G.jy>0)G.vy=-9;sfx('slide')}}
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k=='arrowleft'||k=='a')act('l');if(k=='arrowright'||k=='d')act('r');if(k=='arrowup'||k=='w'||k==' ')act('u');if(k=='arrowdown'||k=='s')act('d');if(k=='p'||k=='escape')pause();if(k=='r'&&G)go(G.mode);if(k==' ')e.preventDefault()});
+cv.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY});
+cv.addEventListener('touchend',e=>{const t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;Math.abs(dx)>Math.abs(dy)?act(dx<0?'l':'r'):act(dy<0?'u':'d')});
+function spawn(){const g=G,r=g.rn,L=()=>Math.floor(r()*3)-1,z=70,q=r(),ob=()=>['bar','high','wall'][Math.floor(r()*3)];
+if(q<.35)g.o.push({t:ob(),x:L(),z});else if(q<.55){const f=L();for(let l=-1;l<2;l++)if(l!=f)g.o.push({t:ob(),x:l,z})}else if(q<.9){const l=L();for(let i=0;i<6;i++)g.o.push({t:'coin',x:l,z:z+i*2.5})}else{const k=Object.keys(PW);g.o.push({t:'pu',k:k[Math.floor(r()*k.length)],x:L(),z})}}
+function burst(px,py,c,n){for(let i=0;i<n;i++)G.p.push({x:px,y:py,vx:(Math.random()-.5)*300,vy:(Math.random()-.8)*300,l:.6,c})}
+function hit(){const g=G;if(g.inv>0)return;g.inv=1.2;if(g.sh){g.sh=0;sfx('shield');burst(X(g.x,1),Bs-40,'#4da6ff',20);return}g.hp--;g.combo=0;g.shake=.4;sfx('hit');burst(X(g.x,1),Bs-40,'#ff2d95',30);if(g.hp<=0)over()}
+function over(){const g=G,sc=Math.floor(g.dist+g.sc);st='over';sfx('over');const dbl=g.mode=='daily'?2:1,xp=Math.floor(sc/10);let bonus=0;if(S.m.d!=today())S.m={d:today(),done:[0,0,0]};MS.forEach((m,i)=>{if(!S.m.done[i]&&m[1](g)){S.m.done[i]=1;bonus+=100}});
+const earn=g.coins*dbl+bonus*dbl,nb=sc>S.best;S.coins+=earn;S.tot+=earn;S.xp+=xp;S.best=Math.max(S.best,sc);S.bd=Math.max(S.bd,Math.floor(g.dist));S.hist.push({s:sc,d:Math.floor(g.dist),t:today()});S.hist=S.hist.sort((a,b)=>b.s-a.s).slice(0,30);save();
+setTimeout(()=>{if(st=='over')show(`<h2>GAME OVER</h2>${nb?'<h1 style="font-size:22px">NEW BEST!</h1>':''}<p style="font-size:26px;margin:4px">${sc} pts</p><p>${Math.floor(g.dist)} m · 🪙 ${g.coins} · +${xp} XP<br>Earned 🪙 ${earn}${bonus?' (mission bonus!)':''}</p><button class="b hot" onclick="go('${g.mode}')">⟳ Retry</button><button class="b" onclick="menu()">Main menu</button>`)},700)}
+function upd(dt){const g=G,ts=g.sm>0?.55:1,d=dt*ts;g.t+=dt;g.v=Math.min(42,16+g.dist*.006*(g.f.ramp||1));g.dist+=g.v*d*.5;g.off+=g.v*d;g.x+=(g.lane-g.x)*Math.min(1,14*dt);
+if(g.jy>0||g.vy>0){g.vy-=11*d;g.jy+=g.vy*d;if(g.jy<=0){g.jy=0;g.vy=0}}g.sl-=dt;g.inv-=dt;g.shake-=dt;['mg','dc','sm'].forEach(k=>g[k]=Math.max(0,g[k]-dt));
+g.sp-=g.v*d;if(g.sp<=0){spawn();g.sp=Math.max(6,14-g.dist/400)+g.rn()*5}
+const mag=g.mg>0?(g.f.mag?3:2):(g.f.mag?1:0),mult=1+Math.floor(g.combo/10)*.5;
+for(const o of g.o){o.z-=g.v*d;if(o.dead)continue;if(o.t=='coin'&&mag&&o.z<14&&Math.abs(o.x-g.x)<=mag)o.x+=(g.x-o.x)*Math.min(1,8*dt);
+if(o.z<.6&&o.z>-.6&&Math.abs(o.x-g.x)<.55){if(o.t=='coin'){o.dead=1;g.combo++;g.coins+=Math.round((g.dc>0?2:1)*(g.f.coin||1));g.sc+=10*mult;sfx('coin');burst(X(o.x,1),Bs-60,'#ffe14d',6)}
+else if(o.t=='pu'){o.dead=1;g.pw++;sfx('pw');burst(X(o.x,1),Bs-60,PW[o.k][0],20);if(o.k=='sh')g.sh=1;else if(o.k=='bl'){g.o.forEach(q=>{if(q.z<30&&!'coin pu'.includes(q.t)){q.dead=1;burst(X(q.x,sc(q.z)),Y(sc(q.z))-30,'#ff5a5a',8)}})}else g[o.k]=o.k=='sm'?5:8}
+else if(o.t=='bar'&&g.jy<.35||o.t=='high'&&g.sl<=0||o.t=='wall'){o.dead=1;hit()}}}
+g.o=g.o.filter(o=>o.z>-2);g.p.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt;p.l-=dt});g.p=g.p.filter(p=>p.l>0)}
+function drawCh(k,px,py,h,c,i,sl,run,t){const lg=run?Math.sin(t*14)*h*.12:0,bh=sl?h*.4:h*.9;k.save();k.shadowColor=c;k.shadowBlur=18;k.fillStyle=c;
+k.fillRect(px-h*.2+lg,py-h*.25,h*.13,h*.25);k.fillRect(px+h*.07-lg,py-h*.25,h*.13,h*.25);k.fillStyle='#10102a';k.strokeStyle=c;k.lineWidth=3;k.beginPath();k.roundRect(px-h*.25,py-bh*.95,h*.5,bh*.65,6);k.fill();k.stroke();
+k.beginPath();k.arc(px,py-bh*.95-h*.02,h*.17,0,7);k.fill();k.stroke();k.fillStyle=c;k.fillRect(px-h*.12,py-bh*.95-h*.05,h*.24,h*.05);const m=i%4;
+if(m==0)k.fillRect(px-2,py-bh*.95-h*.3,4,h*.12);if(m==1){k.fillRect(px-h*.15,py-bh*.95-h*.2,h*.06,h*.1);k.fillRect(px+h*.09,py-bh*.95-h*.2,h*.06,h*.1)}if(m==2){k.beginPath();k.arc(px,py-bh*.95-h*.02,h*.2,Math.PI,0);k.stroke()}if(m==3)k.fillRect(px-h*.25,py-bh*.6,h*.5,5);
+if(i>3){k.fillRect(px-h*.3,py-bh*.8,h*.06,h*.25)}k.restore()}
+function draw(){const e=EN[S.env],g=G;x.save();x.clearRect(0,0,W,H);let sh=g&&g.shake>0?(Math.random()-.5)*10:0;x.translate(sh,sh);
+let gr=x.createLinearGradient(0,0,0,Hz);gr.addColorStop(0,e[2]);gr.addColorStop(1,e[3]);x.fillStyle=gr;x.fillRect(0,0,W,Hz+2);x.fillStyle='#07050f';x.fillRect(0,Hz,W,H);
+x.fillStyle=e[3];x.globalAlpha=.7;x.beginPath();x.arc(W/2,Hz,Math.min(W,H)*.14,Math.PI,0);x.fill();x.globalAlpha=1;
+const off=g?g.off:performance.now()/60;
+x.fillStyle='#120c28';x.beginPath();x.moveTo(X(-1.5,0),Hz);x.lineTo(X(1.5,0),Hz);x.lineTo(X(1.5,1.4),Y(1.4));x.lineTo(X(-1.5,1.4),Y(1.4));x.fill();
+x.strokeStyle=e[4];x.lineWidth=2;x.shadowColor=e[4];x.shadowBlur=10;for(let i=0;i<4;i++){x.beginPath();x.moveTo(X(i-1.5,0),Hz);x.lineTo(X(i-1.5,1.4),Y(1.4));x.stroke()}
+x.shadowBlur=0;x.globalAlpha=.5;for(let k=0;k<20;k++){const z=k*4-(off%4),s=sc(z);if(z<0)continue;x.beginPath();x.moveTo(X(-1.5,s),Y(s));x.lineTo(X(1.5,s),Y(s));x.stroke()}x.globalAlpha=1;
+for(let k=0;k<12;k++){const z=k*7-(off%7),s=sc(Math.max(z,0)),n=Math.floor(off/7)+k;for(const sd of[-1,1]){const h=(2+(n*7+(sd>0?3:0))%4)*LW*s*.6,px=X(sd*2.8,s),py=Y(s);x.fillStyle=e[2];x.strokeStyle=e[5];x.lineWidth=2;x.shadowColor=e[5];x.shadowBlur=8;const w=LW*s*.5;x.beginPath();
+if(S.env==1||S.env==2||S.env==5){x.moveTo(px-w,py);x.lineTo(px,py-h);x.lineTo(px+w,py)}else if(S.env==3){x.rect(px-w*.15,py-h*.6,w*.3,h*.6);x.moveTo(px+w,py-h*.6);x.arc(px,py-h*.7,w,0,7)}else x.rect(px-w/2,py-h,w,h);x.fill();x.stroke()}}x.shadowBlur=0;
+if(!g){x.restore();return}
+const ob=[...g.o].sort((a,b)=>b.z-a.z);for(const o of ob){if(o.dead||o.z<-1.5)continue;const s=sc(Math.max(o.z,-1.4)),h=LW*s,px=X(o.x,s),py=Y(s);x.shadowColor=e[5];x.shadowBlur=14;
+if(o.t=='coin'){x.fillStyle='#ffe14d';x.shadowColor='#ffe14d';x.beginPath();x.ellipse(px,py-h*.5,h*.16*Math.abs(Math.cos(g.t*4+o.z)),h*.16,0,0,7);x.fill()}
+else if(o.t=='pu'){const p=PW[o.k];x.fillStyle=p[0];x.shadowColor=p[0];x.beginPath();x.arc(px,py-h*.5-Math.sin(g.t*5)*h*.05,h*.22,0,7);x.fill();x.fillStyle='#000';x.font=`bold ${h*.25}px sans-serif`;x.textAlign='center';x.fillText(p[1],px,py-h*.42)}
+else{x.fillStyle=e[5];x.strokeStyle='#fff';x.lineWidth=2;if(o.t=='bar')x.fillRect(px-h*.42,py-h*.3,h*.84,h*.3);else if(o.t=='wall')x.fillRect(px-h*.42,py-h,h*.84,h);else{x.fillRect(px-h*.42,py-h*1.1,h*.84,h*.35);x.fillRect(px-h*.42,py-h*.75,h*.07,h*.75);x.fillRect(px+h*.35,py-h*.75,h*.07,h*.75)}}}
+x.shadowBlur=0;const px=X(g.x,1),py=Bs-g.jy*LW;x.fillStyle='#0008';x.beginPath();x.ellipse(px,Bs,LW*.25,LW*.07,0,0,7);x.fill();
+if(g.inv<=0||Math.floor(g.t*14)%2){drawCh(x,px,py,LW*.95,CH[S.sel][1],S.sel,g.sl>0,g.jy==0,g.t);if(g.sh){x.strokeStyle='#4da6ff';x.lineWidth=3;x.beginPath();x.arc(px,py-LW*.45,LW*.55,0,7);x.stroke()}}
+for(const p of g.p){x.globalAlpha=Math.max(0,p.l*1.6);x.fillStyle=p.c;x.fillRect(p.x,p.y,5,5)}x.globalAlpha=1;
+x.fillStyle='#fff';x.textAlign='left';x.font='bold 20px "Trebuchet MS",sans-serif';x.shadowColor=e[4];x.shadowBlur=8;const mu=1+Math.floor(g.combo/10)*.5;
+x.fillText(`SCORE ${Math.floor(g.dist+g.sc)}`,12,30);x.fillText(`🪙 ${g.coins}   ${Math.floor(g.dist)} m   ×${mu}`,12,56);x.fillText('♥'.repeat(Math.max(0,g.hp)),12,82);
+let ix=12;for(const k of['mg','dc','sm']){if(g[k]>0){x.fillStyle=PW[k][0];x.fillText(`${PW[k][1]} ${g[k].toFixed(1)}s`,ix,110);ix+=90}}if(g.sh){x.fillStyle=PW.sh[0];x.fillText('S shield',ix,110)}
+if(g.t<5&&!S.hist.length){x.fillStyle='#fff';x.textAlign='center';x.fillText('← → change lane · ↑ jump (low bars) · ↓ slide (overhead) · swipe on mobile',W/2,H*.22)}x.restore()}
+let last=performance.now();function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(dt>0)fps=fps*.95+(1/dt)*.05;if(st=='play'||st=='over'&&G)upd(st=='play'?dt:dt*0);draw();requestAnimationFrame(loop)}
+addEventListener('blur',()=>{if(st=='play')pause()});if(S.m.d!=today())S.m={d:today(),done:[0,0,0]};
+menu();requestAnimationFrame(loop);setInterval(()=>{if(fps<40&&dpr>1)rs()},3000);
+</script></body></html>
